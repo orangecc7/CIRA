@@ -1,15 +1,15 @@
-# CIRA
+# Still There, No Longer Seen: Exposing Compression-Induced Risk in Large Vision-Language Models
 
-**Still There, No Longer Seen: Exposing Compression-Induced Risk in Large Vision-Language Models**
+PyTorch implementation of **CIRA**, an image-space attack for studying
+compression-specific failures in large vision-language models.
 
-CIRA generates image perturbations using only a white-box vision encoder.
-Global Selection Hijacking (GSH) changes token priorities, while Hidden-Evidence
-Preservation (HEP) limits representation drift of displaced evidence.
+CIRA uses only white-box access to the vision encoder. Global Selection
+Hijacking (GSH) changes token priorities, while Hidden-Evidence Preservation
+(HEP) limits representation drift of displaced evidence.
 
 ![Overview from the accompanying manuscript](assets/overview.png)
 
-This repository provides the CIRA implementation and evaluation with
-**LLaVA-v1.5-7B + VisionZip** on **POPE, TextVQA and MME**.
+Evaluation uses **LLaVA-v1.5-7B + VisionZip** on **POPE, TextVQA and MME**.
 
 ## Installation
 
