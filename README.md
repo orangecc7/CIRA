@@ -1,102 +1,152 @@
 # CIRA
 
-Official release code for **CIRA**, an adversarial attack against large
-vision-language models with visual-token compression.
+**Still There, No Longer Seen: Exposing Compression-Induced Risk in Large Vision-Language Models**
 
-## Contents
+CIRA generates image perturbations using only a white-box vision encoder.
+Global Selection Hijacking (GSH) changes token priorities, while Hidden-Evidence
+Preservation (HEP) limits representation drift of displaced evidence.
 
-```text
-CIRA/
-  run_cira_eval.py       # command-line evaluation
-  cira_core.py           # CIRA objective and LLaVA/VisionZip runner
-  attack_batching.py     # fixed-size attack batching
-  LLaVA/                 # required LLaVA-1.5 inference code
-  VisionZip/             # required VisionZip implementation
-  requirements.txt
-```
+![Overview from the accompanying manuscript](assets/overview.png)
 
-## Requirements
+This repository provides the CIRA implementation and evaluation with
+**LLaVA-v1.5-7B + VisionZip** on **POPE, TextVQA and MME**.
 
-- Python 3.10
-- CUDA and a matching PyTorch build
-- A LLaVA-1.5 checkpoint
-- A CLIP vision tower compatible with the checkpoint
-- POPE, TextVQA, or MME evaluation data
+## Installation
 
-Install the dependencies in a fresh environment:
+Use Python 3.10 and a CUDA GPU for LLaVA evaluation.
 
 ```bash
 conda create -n cira python=3.10 -y
 conda activate cira
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-The listed PyTorch version is `2.1.2`. Install the CUDA wheel appropriate for
-the target machine before installing the remaining packages when necessary.
+Requirements pin PyTorch 2.1.2 and Transformers 4.37.2. Supply local checkpoints
+for `clip-vit-large-patch14-336` and, for evaluation, a merged
+`llava-v1.5-7b`. Include their tokenizer, processor and configuration files.
 
-## Data Layout
+## Quick Start
 
-The default paths are relative to the `CIRA` directory:
-
-```text
-data/
-  pope/sample_pope_1000.jsonl
-  pope/sample_pope/*.jpg
-  textvqa/sample_textvqa_1000.jsonl
-  textvqa/sample_textvqa/*.jpg
-  mme/sample_mme_1000.jsonl
-  mme/sample_mme/*.jpg
-```
-
-Use `--data-root` and `--question-file` for another layout. The loader accepts
-the compact JSONL files used by the release and the standard TextVQA JSON
-format.
-
-## Usage
-
-Run a clean baseline:
+Generate a perturbation for one image; no language model or questions are needed:
 
 ```bash
-CUDA_VISIBLE_DEVICES=0 python run_cira_eval.py \
-  --dataset pope \
-  --attack none \
+python attack.py \
+  --image /path/to/image.jpg \
+  --vision-tower /path/to/clip-vit-large-patch14-336 \
+  --output-dir outputs/example
+```
+
+Outputs include clean/adversarial PNGs, an amplified perturbation preview,
+exact float tensors (`tensors.pt`) and settings (`result.json`).
+PNG previews are quantized; use the tensors for exact perturbation checks.
+The demo uses CLIP's default image preprocessing. Benchmark evaluation instead
+uses LLaVA's preprocessing, so use the evaluation entry point for reproduction.
+
+The attack is also available as a Python API:
+
+```python
+from cira import CIRAAttacker, CIRAConfig
+
+attacker = CIRAAttacker("/path/to/clip-vit-large-patch14-336",
+                       CIRAConfig(steps=100))
+adversarial = attacker.attack_image01(images)  # BCHW, RGB pixels in [0, 1]
+```
+
+Defaults: 100 PGD steps, epsilon 4/255, step size 1/255, HEP weight 0.8,
+penultimate-layer attention and integer proxy budgets [32,192].
+CLI `--epsilon` / `--alpha` use 0–255 units; the Python API uses 0–1 units.
+For a quick execution check, pass `--steps 2`; use 100 steps for evaluation.
+
+## Evaluation
+
+### Prepare data
+
+Provide benchmark images and annotations locally. The following synthetic
+JSONL records illustrate the required fields:
+
+```json
+{"image": "example.jpg", "text": "Is there a chair?", "label": "yes"}
+{"image_id": "example", "question_id": 1, "question": "What number?", "answers": ["5"]}
+{"image": "example.jpg", "question": "Is there a dog? Please answer yes or no.", "answers": ["no"]}
+```
+
+The lines correspond to POPE, TextVQA and MME respectively; use separate files.
+TextVQA also accepts JSON with a `data` array. Images can be placed under the
+dataset root or `images/`; existing `sample_pope/`, `sample_textvqa/`,
+`sample_mme/` and standard COCO/TextVQA image subdirectories are supported.
+Native MME per-image annotations must first be exported to this JSONL schema.
+
+The evaluator takes the first 1,000 records in file order. Use the paper subset
+for matched reproduction. To prepare a new subset with a saved index/hash
+manifest, see `scripts/prepare_data.py --help`. The attack seed controls
+perturbation initialization independently of subset selection.
+
+### Run
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python evaluate.py \
+  --config configs/llava_visionzip.json --dataset pope \
   --model-path /path/to/llava-v1.5-7b \
   --vision-tower /path/to/clip-vit-large-patch14-336 \
   --data-root /path/to/data/pope \
-  --question-file /path/to/data/pope/sample_pope_1000.jsonl
+  --question-file /path/to/data/pope/questions.jsonl \
+  --output-dir outputs/pope
 ```
 
-Run CIRA and evaluate four VisionZip budgets:
+Change `--dataset` and data paths for TextVQA/MME. Useful options:
 
-```bash
-CUDA_VISIBLE_DEVICES=0 python run_cira_eval.py \
-  --dataset pope \
-  --attack cira \
-  --model-path /path/to/llava-v1.5-7b \
-  --vision-tower /path/to/clip-vit-large-patch14-336 \
-  --attack-model-id /path/to/clip-vit-large-patch14-336 \
-  --data-root /path/to/data/pope \
-  --question-file /path/to/data/pope/sample_pope_1000.jsonl \
-  --budgets "[(27, 5), (54, 10), (108, 20), (162, 30)]" \
-  --epsilon 4 \
-  --alpha 1 \
-  --steps 100
-```
+- `--check-data`: validate annotations and image paths without loading weights.
+- `--attack none`: clean evaluation.
+- `--num-samples 1 --steps 2`: short execution check.
+- `--resume`: resume a matching run, skipping fully saved records.
 
-`--epsilon` and `--alpha` use pixel units divided by 255. Set
-`--num-samples` for a short run. Results are written as JSON files under
-`--output-dir`.
+Custom budgets use JSON, for example `--budgets '[[108,20],[54,10]]'`.
+The Python config expects attention layers as an integer tuple, such as `(-2,)`.
 
-## Reported Metrics
+One perturbation per image is cached and reused across questions and all
+budgets. VisionZip pairs (27,5), (54,10), (108,20), (162,30) give nominal
+K=32,64,128,192; dominant counts include CLS, with contextual tokens merged
+from remaining patches. Run the inference adapter serially.
 
-- `clean_acc`: accuracy on clean images.
-- `adv_acc`: accuracy after the full-token attack.
-- `asr`: full-token attack success rate over clean-correct samples.
-- `csfr`: compression-specific failure rate at a VisionZip budget.
+### Results
 
-## License
+Results go directly into `--output-dir`: `config.json` records the settings
+and input metadata; `results.json` contains metrics and all completed raw
+predictions; `adv_cache/` stores image perturbations. Each completed sample
+is saved with an atomic JSON replacement. New runs require a new directory;
+`--resume` checks settings and inputs before reusing saved results.
 
-The CIRA-specific code is released under the project license selected by the
-authors. `LLaVA/LICENSE` and `VisionZip/LICENSE` apply to the corresponding
-third-party source files. Model checkpoints and benchmark data remain subject
-to their original licenses and are not redistributed here.
+Use one process per output directory. Resume checks annotation/config hashes,
+image and weight size/mtime, and PyTorch/Transformers versions. Cache keys also
+include the preprocessed image pixels. Keep inputs unchanged when resuming,
+and start a new directory after changing the method, preprocessing or inference
+implementation.
+
+Full ASR conditions on clean full-token correctness. CSFR counts adversarial
+full-correct/compressed-incorrect outcomes among samples clean-correct under
+both paths. Avg. CSFR averages budgets equally. Additional `conditional_asr`
+further conditions on adversarial full-token correctness and is not CSFR.
+ACC covers all completed records; rates are percentages and empty denominators
+are `null`. POPE/MME use yes/no matching; TextVQA uses normalized binary
+reference matching, not official consensus scoring.
+
+If execution stops, completed records remain available for `--resume`.
+`results.json` reports completion status alongside metrics.
+
+## Code Guide
+
+- `cira/attack.py`: attack configuration and PGD.
+- `cira/objectives.py`: GSH, HEP and hidden-evidence weights.
+- `cira/encoder.py`: CLIP preprocessing, representations and attention.
+- `cira/datasets.py`, `cira/evaluation.py`: datasets, evaluation and metrics.
+- `models/llava.py`: LLaVA/VisionZip inference adapter.
+- `cira/utils.py`: caching, run settings and result storage.
+
+## Acknowledgements and License
+
+We build on [LLaVA](https://github.com/haotian-liu/LLaVA) and
+[VisionZip](https://github.com/JIA-Lab-research/VisionZip).
+Their retained source and licenses are under `external/`; see [NOTICE.md](NOTICE.md).
+Model weights and datasets retain their own terms.
+
+CIRA-specific code is licensed under the [Apache License 2.0](LICENSE).
