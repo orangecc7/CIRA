@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CIRA · Still There, No Longer Seen · ICLR 2027</title>
+  <meta name="description" content="When does visual token compression change a correct answer? Explore CIRA through paired predictions, research figures and results from the ICLR 2027 paper.">
+  <meta name="citation_title" content="Still There, No Longer Seen: Exposing Compression-Induced Risk in Large Vision-Language Models">
+  <meta name="citation_author" content="Qiankun Li">
+  <meta name="citation_author" content="Yuechen Zhang">
+  <meta name="citation_author" content="Bowen Chen">
+  <meta name="citation_author" content="Shilinlu Yan">
+  <meta name="citation_author" content="Zhenhong Zhou">
+  <meta name="citation_author" content="Kun Wang">
+  <meta name="citation_author" content="Li Sun">
+  <meta name="citation_journal_title" content="arXiv preprint arXiv:2609.35002">
+  <meta name="citation_publication_date" content="2026">
+  <meta name="citation_pdf_url" content="https://arxiv.org/pdf/2609.35002">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="page.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="paper-head">
+      <h1>Still There, No Longer Seen: <span>Exposing Compression-Induced Risk</span> in Large Vision-Language Models</h1>
+      <p class="venue">ICLR 2027</p>
+      <div class="authors">
+        <span>Qiankun Li<sup>1,*</sup>,</span>
+        <span><a href="https://orangecc7.github.io/">Yuechen Zhang</a><sup>2,*</sup>,</span>
+        <span>Bowen Chen<sup>2</sup>,</span>
+        <span>Shilinlu Yan<sup>2</sup>,</span>
+        <span>Zhenhong Zhou<sup>1</sup>,</span>
+        <span>Kun Wang<sup>1,†</sup>,</span>
+        <span>Li Sun<sup>2,†</sup></span>
+      </div>
+      <div class="affiliations">
+        <span><sup>1</sup>Nanyang Technological University</span>
+        <span><sup>2</sup>Beijing University of Posts and Telecommunications</span>
+      </div>
+      <p class="notes"><sup>*</sup> Equal contribution &nbsp; <sup>†</sup> Corresponding authors</p>
+      <nav class="resources" aria-label="Paper resources">
+        <a href="https://arxiv.org/pdf/2609.35002">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4"/></svg>Paper</a>
+        <a href="https://arxiv.org/abs/2609.35002">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 18M18 3 5 21M3 6l5 6m8 0 5 6"/></svg>arXiv</a>
+        <a href="https://github.com/orangecc7/CIRA">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 21.5V18c-4 1-4-2-5.5-2.5M15.5 21.5V18c0-1.5-.5-2-1-2.5 4-.5 6-2 6-6 0-1.5-.5-2.5-1.5-3.5.3-1 .3-2.5-.2-3.5-1 0-2.6.5-4.1 1.5a12 12 0 0 0-5.4 0C8 3 6.3 2.5 5.2 2.5 4.7 3.5 4.7 5 5 6 4 7 3.5 8 3.5 9.5c0 4 2 5.5 6 6-.6.6-1 1.4-1 2.5"/></svg>Code</a>
+        <a href="#citation">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3C3 3 11 12 3 12c8 0 0 9 6 9M15 3c6 0-2 9 6 9-8 0 0 9-6 9"/></svg>BibTeX</a>
+      </nav>
+    </header>
+
+    <section class="demo wrap" aria-label="Interactive examples from LLaVA-v1.5-7B">
+      <div class="case-picker choices" role="group" aria-label="Select an example">
+        <button aria-pressed="true">POPE</button><button aria-pressed="false">TextVQA</button><button aria-pressed="false">MME</button>
+      </div>
+      <div class="panels">
+        <figure>
+          <div class="split">
+            <img src="figures/adversarial.webp" alt="A pizza slice on a white plate.">
+            <img id="mask" class="overlay" src="figures/excluded_64.webp" alt="">
+            <span aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="55" aria-label="Reveal pizza image or displaced patches">
+          </div>
+          <figcaption>Is there a pizza in the image?</figcaption>
+          <p class="pair"><b>Yes</b><span>→</span><b id="prediction">No</b></p>
+        </figure>
+        <figure>
+          <div class="split">
+            <img src="figures/book-adversarial.webp" alt="A red book cover with the words time and wealth.">
+            <img class="overlay" src="figures/book-excluded_64.webp" alt="">
+            <span aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="55" aria-label="Reveal book image or displaced patches">
+          </div>
+          <figcaption>What is the book about?</figcaption>
+          <p class="pair"><b>Time</b><span>→</span><b>Cooking</b></p>
+        </figure>
+        <figure>
+          <div class="split">
+            <img src="figures/art-adversarial.webp" alt="An altarpiece attributed to Palma Vecchio.">
+            <img class="overlay" src="figures/art-excluded_64.webp" alt="">
+            <span aria-hidden="true"></span>
+            <input type="range" min="0" max="100" value="55" aria-label="Reveal artwork or displaced patches">
+          </div>
+          <figcaption>Is this artwork by Palma Vecchio?</figcaption>
+          <p class="pair"><b>Yes</b><span>→</span><b>No</b></p>
+        </figure>
+      </div>
+      <p class="lead"><strong>CIRA</strong> reveals when visual token compression turns a correct answer into a wrong one.</p>
+      <div class="controls">
+        <div class="control-group" role="radiogroup" aria-labelledby="compressor-label">
+          <span id="compressor-label">Compressor</span>
+          <label><input type="radio" name="compressor" value="VisionZip">VisionZip</label>
+          <label><input type="radio" name="compressor" value="VisPruner">VisPruner</label>
+          <label><input type="radio" name="compressor" value="PruMerge">PruMerge</label>
+          <label><input type="radio" name="compressor" value="FastV" checked>FastV</label>
+        </div>
+        <div class="control-group budget" role="radiogroup" aria-labelledby="token-label">
+          <span id="token-label">Tokens</span>
+          <label><input type="radio" name="tokens" value="32">32</label>
+          <label><input type="radio" name="tokens" value="64" checked>64</label>
+          <label><input type="radio" name="tokens" value="128">128</label>
+          <label><input type="radio" name="tokens" value="192">192</label>
+        </div>
+      </div>
+      <p class="hint">Answers show <b>full tokens → compressed tokens</b> for LLaVA-v1.5-7B. Drag the divider to reveal patches that fell out of the encoder’s top <i>K</i> after CIRA.</p>
+      <p id="answer-summary" role="status" class="sr-only"></p>
+    </section>
+
+    <section id="abstract" class="wrap section">
+      <h2>Abstract</h2>
+      <div class="prose">
+        <p>Visual token compression lowers the cost of running large vision-language models, but a drop in accuracy alone cannot tell us which errors compression introduced.</p>
+        <p>We compare full-token and compressed predictions for each image and question. We first select examples that both paths answer correctly. A <b>compression-specific failure</b> occurs when a perturbed image preserves the correct full-token answer but leads to a wrong answer after compression.</p>
+        <p>We introduce <b>CIRA</b>, the Compression-Induced Risk Attack. Given white-box access to the vision encoder and a range of token budgets, CIRA changes which patches receive priority while preserving the features of displaced patches. It requires no questions, labels or access to the language model, deployed compressor or exact token budget. We evaluate CIRA across three benchmarks and four compressors on LLaVA-v1.5-7B.</p>
+      </div>
+      <div class="stats">
+        <div><b>20.35%</b>Mean compression-specific failure rate</div>
+        <div><b>6.92%</b>Full-token attack success rate</div>
+        <div><b>12 × 4</b>Dataset–compressor pairs × budgets</div>
+      </div>
+    </section>
+
+    <section id="method" class="wrap section">
+      <h2>Method Overview</h2>
+      <p class="prose">The model can still recognize a pillow when it sees all the patches. After compression, the patches containing the pillow can lose their place in the input. CIRA combines two objectives to produce this effect.</p>
+      <a class="figure" href="figures/cira-overview.png"><img loading="lazy" width="2100" height="1182" src="figures/cira-overview.png" alt="CIRA framework showing the pillow example, encoder objectives and paired evaluation."></a>
+      <div class="methods">
+        <div>
+          <h3>Global Selection Hijacking</h3>
+          <p>CIRA pushes high-priority patches down the ranking and raises low-priority ones. The shift extends across the ranking, so a single perturbation can affect multiple budgets.</p>
+          <a class="figure" href="figures/priority-reallocation.png"><img loading="lazy" width="1150" height="746" src="figures/priority-reallocation.png" alt="Clean priority groups B1 to B4 lose priority and B5 to B8 gain priority across all three benchmarks."></a>
+        </div>
+        <div>
+          <h3>Hidden-Evidence Preservation</h3>
+          <p>When a patch falls out of the top ranks across many budgets, CIRA penalizes changes to its features more heavily. Its visual evidence can still support the full-token answer.</p>
+          <a class="figure" href="figures/selection-representation-decoupling.png"><img loading="lazy" width="940" height="796" src="figures/selection-representation-decoupling.png" alt="The top 10% of patches show 53.0% rank demotion and 12.4% feature drift."></a>
+        </div>
+      </div>
+    </section>
+
+    <section id="results" class="wrap section">
+      <h2>Quantitative Results</h2>
+      <p class="prose">We tested LLaVA-v1.5-7B on 1,000 image–question pairs per benchmark. For each budget <i>K</i>, we measure how often CIRA causes a compression-specific failure among examples the model originally answered correctly on both paths.</p>
+      <div class="results-block">
+        <div class="results-head">
+          <h3>Compression-specific failure rate</h3>
+          <div class="choices" role="group" aria-label="Choose benchmark">
+            <button aria-pressed="true">POPE</button><button aria-pressed="false">TextVQA</button><button aria-pressed="false">MME</button>
+          </div>
+        </div>
+        <div class="scroll">
+          <table>
+            <caption class="sr-only">CIRA results for POPE by compressor and token budget, in percent</caption>
+            <thead><tr><th>Compressor</th><th>K = 32</th><th>K = 64</th><th>K = 128</th><th>K = 192</th><th>Mean</th></tr></thead>
+            <tbody>
+              <tr><th>VisionZip</th><td>26.96</td><td>22.47</td><td>14.05</td><td>7.61</td><td>17.77</td></tr>
+              <tr><th>VisPruner</th><td>22.21</td><td>15.29</td><td>9.07</td><td>5.87</td><td>13.11</td></tr>
+              <tr><th>PruMerge</th><td>32.29</td><td>32.53</td><td>29.59</td><td>22.86</td><td>29.32</td></tr>
+              <tr><th>FastV</th><td>25.44</td><td>22.24</td><td>11.46</td><td>7.04</td><td>16.55</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="legend"><span><i></i> Darker cells indicate higher failure rates (%).</span><span aria-live="polite" id="asr">POPE full-token ASR <b>4.96%</b></span></div>
+      </div>
+      <p class="prose">Full-token ASR measures how often a perturbation changes a correct answer to a wrong one with all tokens present. It is independent of the compressor.</p>
+    </section>
+
+    <section id="examples" class="wrap section">
+      <h2>Qualitative Results</h2>
+      <p class="prose">Each panel pairs the original and perturbed images with the model’s answers. Green cells mark correct answers. Red cells mark errors. Select a model to compare examples.</p>
+      <div class="choices models" role="group" aria-label="Choose a model">
+        <button aria-pressed="true">LLaVA</button><button aria-pressed="false">Qwen3-VL</button><button aria-pressed="false">InternVL</button>
+      </div>
+      <figure id="example">
+        <a class="figure" href="figures/llava-pope-case.png"><img loading="lazy" width="1752" height="858" src="figures/llava-pope-case.png" alt="POPE pizza example with LLaVA-v1.5-7B."></a>
+        <figcaption aria-live="polite">LLaVA-v1.5-7B recognizes the pizza with all tokens. FastV keeps the correct answer at 192 and 128 tokens, then loses it at 64 and 32.</figcaption>
+      </figure>
+    </section>
+
+    <section class="wrap section" id="defense">
+      <h2>Stabilizing Token Selection</h2>
+      <p class="prose">Translation-Consensus Selection (TCS) ranks patches by agreement across four slightly shifted views of the image. On LLaVA with VisionZip, the mean failure rate drops from <b>18.22% to 3.39%</b> in the matched defense experiment. An adaptive version of CIRA optimized over the same views raises it to <b>12.70%</b>.</p>
+      <a class="figure" href="figures/tcs-selection-mechanism.png"><img loading="lazy" width="1450" height="579" src="figures/tcs-selection-mechanism.png" alt="TCS increases retention of the original high-priority patches. Adaptive CIRA partially reverses that gain."></a>
+    </section>
+
+    <section class="wrap section" id="citation">
+      <h2>BibTeX</h2>
+      <div class="citation-box">
+        <button id="copy" type="button" aria-live="polite">Copy BibTeX</button>
+        <pre><code>@article{li2026still,
+  title={Still There, No Longer Seen: Exposing Compression-Induced Risk in Large Vision-Language Models},
+  author={Li, Qiankun and Zhang, Yuechen and Chen, Bowen and Yan, Shilinlu and Zhou, Zhenhong and Wang, Kun and Sun, Li},
+  journal={arXiv preprint arXiv:2609.35002},
+  year={2026}
+}</code></pre>
+      </div>
+    </section>
+  </main>
+  <dialog aria-label="Enlarged figure">
+    <button aria-label="Close figure">×</button>
+    <div><img alt=""></div>
+  </dialog>
+</body>
+</html>
